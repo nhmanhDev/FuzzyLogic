@@ -1,0 +1,26 @@
+.footer {
+    background: var(--bg-gray-50);
+    border-top: 1px solid var(--border-light);
+    margin-top: 0px;
+}
+
+.footer-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 32px 20px 32px 20px;
+}
+
+.footer-content {
+    text-align: center;
+}
+
+.footer-text {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    margin-bottom: 8px;
+}
+
+.footer-copyright {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}

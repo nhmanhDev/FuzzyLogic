@@ -1,0 +1,38 @@
+.training-page {
+    width: 100%;
+}
+
+.training-form {
+    max-width: 500px;
+}
+
+.status-message {
+    margin-top: 20px;
+    padding: 15px;
+    border-radius: 8px;
+    display: block;
+}
+
+.status-message.success {
+    background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+    color: #065f46;
+    border: 2px solid var(--success-color);
+    box-shadow: var(--shadow);
+    font-weight: 600;
+}
+
+.status-message.error {
+    background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+    color: #991b1b;
+    border: 2px solid var(--danger-color);
+    box-shadow: var(--shadow);
+    font-weight: 600;
+}
+
+.status-message.info {
+    background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+    color: #1e40af;
+    border: 2px solid var(--primary-color);
+    box-shadow: var(--shadow);
+    font-weight: 600;
+}
