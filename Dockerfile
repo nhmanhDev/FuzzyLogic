@@ -25,7 +25,10 @@ COPY shared ./shared
 # Copy application
 COPY main.py .
 
-EXPOSE 8000
+# Copy model
+COPY credit_risk_model.pkl ./credit_risk_model.pkl
+
+EXPOSE 3000
 
 CMD ["python", "main.py"]
 

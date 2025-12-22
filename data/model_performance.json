@@ -1,0 +1,640 @@
+[
+  {
+    "prediction_id": "pred_20251222_180347_356474",
+    "timestamp": "2025-12-22T18:03:47.584854",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 5000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.38,
+        "bad_risk": 0.62
+      },
+      "feature_vector": [
+        35,
+        2,
+        8.517193191416238,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180358_865729",
+    "timestamp": "2025-12-22T18:03:59.083808",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 1000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.23,
+        "bad_risk": 0.77
+      },
+      "feature_vector": [
+        35,
+        2,
+        6.907755278982137,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180417_611168",
+    "timestamp": "2025-12-22T18:04:17.836545",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 15000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.38,
+        "bad_risk": 0.62
+      },
+      "feature_vector": [
+        35,
+        2,
+        9.615805480084347,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180423_110020",
+    "timestamp": "2025-12-22T18:04:23.333863",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 1000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.23,
+        "bad_risk": 0.77
+      },
+      "feature_vector": [
+        35,
+        2,
+        6.907755278982137,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180443_209660",
+    "timestamp": "2025-12-22T18:04:43.421425",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 1,
+      "Housing": "free",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 15000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.36,
+        "bad_risk": 0.64
+      },
+      "feature_vector": [
+        35,
+        1,
+        9.615805480084347,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180528_644243",
+    "timestamp": "2025-12-22T18:05:28.858876",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 500.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.37,
+        "bad_risk": 0.63
+      },
+      "feature_vector": [
+        35,
+        2,
+        6.214608098422191,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180537_855258",
+    "timestamp": "2025-12-22T18:05:38.077980",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 250.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.4,
+        "bad_risk": 0.6
+      },
+      "feature_vector": [
+        35,
+        2,
+        5.521460917862246,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180547_952987",
+    "timestamp": "2025-12-22T18:05:48.164226",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "moderate",
+      "Checking account": "moderate",
+      "Credit amount": 5000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.38,
+        "bad_risk": 0.62
+      },
+      "feature_vector": [
+        35,
+        2,
+        8.517193191416238,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180557_905820",
+    "timestamp": "2025-12-22T18:05:58.398616",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "quite rich",
+      "Checking account": "rich",
+      "Credit amount": 5000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.38,
+        "bad_risk": 0.62
+      },
+      "feature_vector": [
+        35,
+        2,
+        8.517193191416238,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_180607_124505",
+    "timestamp": "2025-12-22T18:06:07.544059",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "quite rich",
+      "Checking account": "moderate",
+      "Credit amount": 500.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.37,
+        "bad_risk": 0.63
+      },
+      "feature_vector": [
+        35,
+        2,
+        6.214608098422191,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_203337_582790",
+    "timestamp": "2025-12-22T20:33:37.807183",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 5000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.38,
+        "bad_risk": 0.62
+      },
+      "feature_vector": [
+        35,
+        2,
+        8.517193191416238,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "prediction_id": "pred_20251222_203444_102874",
+    "timestamp": "2025-12-22T20:34:44.927071",
+    "input": {
+      "Age": 35,
+      "Sex": "male",
+      "Job": 2,
+      "Housing": "own",
+      "Saving accounts": "little",
+      "Checking account": "little",
+      "Credit amount": 5000.0,
+      "Duration": 24,
+      "Purpose": "car"
+    },
+    "prediction": {
+      "predicted_class": 1,
+      "predicted_label": "Bad Risk",
+      "probabilities": {
+        "good_risk": 0.38,
+        "bad_risk": 0.62
+      },
+      "feature_vector": [
+        35,
+        2,
+        8.517193191416238,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+        false,
+        false
+      ]
+    },
+    "ground_truth": null,
+    "model_version": "1.0"
+  },
+  {
+    "timestamp": "2025-12-22T20:36:12.959431",
+    "event_type": "training",
+    "metrics": {
+      "accuracy": 0.768,
+      "auc_roc": 0.7842285714285714,
+      "confusion_matrix": [
+        [
+          155,
+          20
+        ],
+        [
+          38,
+          37
+        ]
+      ]
+    },
+    "hyperparams": {
+      "max_depth": 10,
+      "max_features": 10,
+      "min_samples_leaf": 2,
+      "min_samples_split": 10,
+      "n_estimators": 300
+    },
+    "model_version": "1.0"
+  }
+]

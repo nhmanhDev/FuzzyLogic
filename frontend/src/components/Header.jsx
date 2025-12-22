@@ -9,7 +9,7 @@ const Header = () => {
 
   const navItems = [
     { path: '/', label: 'Home' },
-    { path: '/fuzzy-input', label: 'Fuzzy Input' },
+    { path: '/fuzzy-input', label: 'Predict' },
     { path: '/results', label: 'Results' },
     { path: '/xai-explanation', label: 'XAI Explanation' },
   ]

@@ -101,6 +101,20 @@ class XAIExplainer:
                 print(f"Error initializing LIME explainer: {e}")
                 self.lime_explainer = None
     
+    def _clean_feature_name(self, feature):
+        """Làm sạch tên feature cho đồng nhất giữa SHAP và LIME"""
+        if not feature:
+            return "Unknown"
+        # Xử lý các quy tắc đặc biệt của LIME (ví dụ: "Age > 30" -> "Age")
+        import re
+        # Tìm phần tên feature trước các toán tử >=, <=, >, <, =
+        feature_match = re.split(r'[<>=!]', feature)
+        clean_name = feature_match[0].strip()
+        
+        # Xử lý các tiền tố/hậu tố của pd.get_dummies
+        clean_name = clean_name.replace('_', ' ').replace('cat', '').strip()
+        return clean_name
+
     def explain_with_shap(self, X_instance, plot_type='bar'):
         """
         Giải thích prediction sử dụng SHAP
@@ -131,38 +145,65 @@ class XAIExplainer:
             shap_values = self.shap_explainer.shap_values(X_instance)
             
             # Xử lý kết quả SHAP
-            # TreeExplainer cho binary classification trả về list [class_0, class_1]
+            # TreeExplainer cho binary classification có thể trả về:
+            # 1. List: [class_0_values, class_1_values]
+            # 2. Array: (n_samples, n_features, n_classes) hoặc (n_features, n_classes)
+            
             if isinstance(shap_values, list):
-                # Binary classification - lấy values cho class 1 (bad risk)
+                # Lấy values cho class 1 (bad risk)
                 shap_values = shap_values[1] if len(shap_values) > 1 else shap_values[0]
             
-            # Đảm bảo shap_values là numpy array
-            if not isinstance(shap_values, np.ndarray):
-                shap_values = np.array(shap_values)
+            # Chuyển về numpy array để xử lý shape
+            shap_values = np.array(shap_values)
             
-            # Xử lý shape của shap_values
-            # Shape có thể là: (n_samples, n_features) hoặc (n_features,)
-            if shap_values.ndim == 2:
-                # Nếu là 2D, lấy row đầu tiên (cho single instance)
-                shap_values = shap_values[0]
-            elif shap_values.ndim > 2:
-                # Nếu là 3D hoặc cao hơn, flatten về 1D
-                shap_values = shap_values.flatten()
+            # Debug: In shape gốc
+            print(f"DEBUG SHAP: original_shape={shap_values.shape}")
             
-            # Đảm bảo shap_values là 1D array với n_features elements
-            if shap_values.ndim != 1:
-                shap_values = shap_values.flatten()
+            # Xử lý đa chiều (n_samples, n_features, n_classes) -> (n_features,)
+            if shap_values.ndim == 3:
+                # Lấy instance đầu tiên [0] và class 1 [1] (bad risk)
+                shap_values = shap_values[0, :, 1]
+            elif shap_values.ndim == 2:
+                # Có thể là (n_samples, n_features) hoặc (n_features, n_classes)
+                if shap_values.shape[0] == 1: # Single sample, no class dim or class dim is list
+                    shap_values = shap_values[0]
+                elif shap_values.shape[1] == 2: # Class dim ở cuối (n_features, n_classes)
+                    shap_values = shap_values[:, 1]
+                else: # Mặc định lấy row đầu
+                    shap_values = shap_values[0]
             
+            # Đảm bảo shap_values là 1D
+            shap_values = shap_values.flatten()
+            num_features = len(shap_values)
+            
+            # TRƯỜNG HỢP ĐẶC BIỆT: SHAP trả về values của cả 2 lớp (ví dụ 48 thay vì 24)
+            if self.feature_names and num_features == 2 * len(self.feature_names):
+                print(f"💡 Detected 2-class output ({num_features}). Reshaping to match {len(self.feature_names)} features.")
+                # Reshape thành (2, n_features) và lấy row 1 (class 1 - Bad Risk)
+                shap_values = shap_values.reshape(2, -1)[1]
+                num_features = len(shap_values)
+
+            # Cắt bớt hoặc pad nếu vẫn lệch (phòng trường hợp hiếm)
+            if self.feature_names and len(self.feature_names) != num_features:
+                print(f"⚠️ Warning: SHAP values length ({num_features}) != expected ({len(self.feature_names)}). Adjusting...")
+                if num_features > len(self.feature_names):
+                    shap_values = shap_values[:len(self.feature_names)]
+                else:
+                    new_vals = np.zeros(len(self.feature_names))
+                    new_vals[:num_features] = shap_values
+                    shap_values = new_vals
+                num_features = len(shap_values)
+
             # Base value (expected value)
-            base_value = None
+            base_value = 0
             if hasattr(self.shap_explainer, 'expected_value'):
                 base_value = self.shap_explainer.expected_value
-                if isinstance(base_value, np.ndarray):
+                if isinstance(base_value, (list, np.ndarray)):
                     if len(base_value) > 1:
                         base_value = base_value[1]  # Class 1
                     else:
                         base_value = base_value[0]
-                base_value = float(base_value) if base_value is not None else None
+                base_value = float(base_value)
             
             # Prediction
             prediction = self.model.predict_proba(X_instance)[0]
@@ -179,12 +220,13 @@ class XAIExplainer:
             # Match features với feature names
             if self.feature_names and len(self.feature_names) == num_features:
                 for i, feature in enumerate(self.feature_names):
-                    if i < num_features:
-                        feature_importance[feature] = float(shap_values[i])
+                    clean_name = self._clean_feature_name(feature)
+                    feature_importance[clean_name] = float(shap_values[i])
             else:
                 # Nếu không có feature names hoặc không khớp, dùng index
+                print(f"⚠️ Warning: Feature names mismatch. Names={len(self.feature_names) if self.feature_names else 0}, Values={num_features}")
                 for i in range(num_features):
-                    feature_importance[f'Feature_{i}'] = float(shap_values[i])
+                    feature_importance[f'Feature_{i+1}'] = float(shap_values[i])
             
             # Sắp xếp theo absolute value
             sorted_features = sorted(
@@ -192,6 +234,9 @@ class XAIExplainer:
                 key=lambda x: abs(x[1]), 
                 reverse=True
             )
+            
+            # Đảm bảo top_features có tên dễ đọc
+            readable_top_features = dict(sorted_features[:15])
             
             return {
                 'shap_values': shap_values.tolist() if isinstance(shap_values, np.ndarray) else shap_values,
@@ -201,7 +246,7 @@ class XAIExplainer:
                     'bad_risk': float(prediction[1])
                 },
                 'feature_importance': dict(sorted_features),
-                'top_features': dict(sorted_features[:15])  # Top 15 features
+                'top_features': readable_top_features
             }
         except Exception as e:
             import traceback
@@ -248,7 +293,8 @@ class XAIExplainer:
             # Lấy feature importance
             feature_importance = {}
             for feature, importance in explanation.as_list():
-                feature_importance[feature] = float(importance)
+                clean_name = self._clean_feature_name(feature)
+                feature_importance[clean_name] = float(importance)
             
             # Prediction
             prediction = self.model.predict_proba(X_instance.reshape(1, -1))[0]

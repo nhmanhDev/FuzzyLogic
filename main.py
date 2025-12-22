@@ -49,12 +49,14 @@ from data_processor import DataProcessor  # type: ignore[import]
 from fuzzy_logic import FuzzyCreditRiskSystem  # type: ignore[import]
 from xai_explainer import XAIExplainer  # type: ignore[import]
 from model_trainer import CreditRiskModelTrainer  # type: ignore[import]
+from model_monitor import ModelPerformanceMonitor  # type: ignore[import]
 
 # Global variables
 model = None
 data_processor = None
 fuzzy_system = None
 xai_explainer = None
+model_monitor = None
 
 # Training status
 training_status = {
@@ -89,7 +91,7 @@ class ChatResponse(BaseModel):
 
 def load_model():
     """Load model khi app start"""
-    global model, data_processor, fuzzy_system, xai_explainer
+    global model, data_processor, fuzzy_system, xai_explainer, model_monitor
     
     # Load ML model
     model_path = os.getenv('MODEL_PATH', None)
@@ -121,6 +123,26 @@ def load_model():
     # Initialize Fuzzy Logic system
     fuzzy_system = FuzzyCreditRiskSystem()
     print("✅ Fuzzy Logic System initialized")
+    # Initialize Model Monitor
+    data_dir = os.path.join(parent_dir, 'data')
+    os.makedirs(data_dir, exist_ok=True)
+    monitor_path = os.path.join(data_dir, 'model_performance.json')
+    model_monitor = ModelPerformanceMonitor(monitor_path)
+    print("✅ Model Performance Monitor initialized")
+    
+    # If existing model, sync Fuzzy Rules from data to match ML logic
+    if os.path.exists(model_path) and X_train is not None and fuzzy_system:
+        try:
+            from shared.model_trainer import CreditRiskModelTrainer
+            trainer = CreditRiskModelTrainer()
+            df = trainer.load_data()
+            df_p = trainer.preprocess_data(df)
+            y_train = df_p["Risk_bad"].values
+            print("🧠 [Auto-Sync] Synchronizing fuzzy rules with trained model logic...")
+            loaded_feature_names = model_data.get('feature_names')
+            fuzzy_system.update_rules_from_data(X_train, y_train[:len(X_train)], loaded_feature_names)
+        except Exception as e:
+            print(f"⚠️ [Auto-Sync] Error synchronizing fuzzy rules: {e}")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -197,6 +219,78 @@ def train_model_task(model_type: str, data_path: Optional[str] = None):
         training_status["is_training"] = False
         training_status["error"] = str(e)
 
+def train_model_task_advanced(model_type: str, data_path: Optional[str] = None, use_grid_search: bool = True):
+    """Background task để train model với GridSearch"""
+    global training_status, model, data_processor, xai_explainer, model_monitor
+    
+    try:
+        training_status["is_training"] = True
+        training_status["error"] = None
+        
+        # Use data directory if path not provided
+        if data_path is None:
+            data_dir = os.path.join(parent_dir, 'data')
+            data_path = os.path.join(data_dir, 'german_credit_data.csv')
+            if not os.path.exists(data_path):
+                data_path = os.path.join(parent_dir, 'german_credit_data.csv')
+        
+        assert data_path is not None, "Data path must be provided"
+        trainer = CreditRiskModelTrainer(data_path)
+        
+        # Train with tuning
+        model, X_train, X_test, y_train, y_test, grid_results = trainer.train_model_with_tuning(
+            model_type=model_type,
+            use_grid_search=use_grid_search
+        )
+        
+        # Save model with X_train and grid search results
+        model_data = {
+            'model': model,
+            'feature_names': trainer.feature_names,
+            'X_train': X_train,
+            'preprocessor': trainer.preprocessor,
+            'grid_search_results': grid_results,
+            'evaluation_metrics': getattr(trainer, 'evaluation_metrics', None)
+        }
+        
+        # Save to data directory
+        model_path = os.getenv('MODEL_PATH', None)
+        if model_path is None:
+            data_dir = os.path.join(parent_dir, 'data')
+            os.makedirs(data_dir, exist_ok=True)
+            model_path = os.path.join(data_dir, 'credit_risk_model.pkl')
+        
+        with open(model_path, 'wb') as f:
+            pickle.dump(model_data, f)
+        
+        # Reload model and explainer
+        data_processor = DataProcessor(model_path)
+        if X_train is not None and len(X_train) > 0:
+            try:
+                xai_explainer = XAIExplainer(model_path, X_train)
+            except Exception as e:
+                print(f"⚠️ XAI Explainer error: {e}")
+        
+        # Log training to monitor
+        if model_monitor and hasattr(trainer, 'evaluation_metrics'):
+            hyperparams = grid_results['best_params'] if grid_results else {'model_type': model_type}
+            model_monitor.log_training(
+                metrics=trainer.evaluation_metrics,
+                hyperparams=hyperparams
+            )
+        
+        training_status["is_training"] = False
+        training_status["last_training"] = model_type
+        training_status["grid_search_used"] = use_grid_search
+        if grid_results:
+            training_status["best_params"] = grid_results['best_params']
+            training_status["best_score"] = grid_results['best_score']
+        
+    except Exception as e:
+        training_status["is_training"] = False
+        training_status["error"] = str(e)
+        print(f"❌ Training error: {e}")
+
 @app.get("/")
 async def root():
     """Root endpoint"""
@@ -226,6 +320,10 @@ async def predict_combined(input_data: CreditRiskInput):
                 status_code=503,
                 detail="Model chưa được load. Vui lòng train model trước."
             )
+        
+        # Generate prediction ID for monitoring
+        import datetime as dt_module
+        prediction_id = f"pred_{dt_module.datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
         
         input_dict = {
             'Age': input_data.Age,
@@ -290,8 +388,20 @@ async def predict_combined(input_data: CreditRiskInput):
             combined_risk = "Trung bình"
         else:
             combined_risk = "Thấp"
+            
+        # 5. Log prediction to monitor
+        if model_monitor:
+            try:
+                model_monitor.log_prediction(
+                    input_data=input_dict,
+                    prediction=ml_prediction,
+                    prediction_id=prediction_id
+                )
+            except Exception as e:
+                print(f"⚠️ Monitoring log error (non-critical): {e}")
         
         return {
+            "prediction_id": prediction_id,
             "ml_prediction": ml_prediction,
             "fuzzy_result": fuzzy_result,
             "explanations": explanations,
@@ -330,6 +440,34 @@ async def train_model(request: TrainingRequest, background_tasks: BackgroundTask
         "model_type": request.model_type
     }
 
+@app.post("/api/train-advanced")
+async def train_model_advanced(
+    request: TrainingRequest,
+    background_tasks: BackgroundTasks,
+    use_grid_search: bool = True
+):
+    """Train model với hyperparameter tuning (GridSearchCV)"""
+    if training_status["is_training"]:
+        raise HTTPException(
+            status_code=409,
+            detail="Model đang được train. Vui lòng đợi."
+        )
+    
+    # Start advanced training in background
+    background_tasks.add_task(
+        train_model_task_advanced,
+        request.model_type,
+        request.data_path,
+        use_grid_search
+    )
+    
+    return {
+        "success": True,
+        "message": "Advanced training started with GridSearchCV" if use_grid_search else "Training started",
+        "model_type": request.model_type,
+        "use_grid_search": use_grid_search
+    }
+
 @app.get("/api/training/status")
 async def get_training_status():
     """Get training status"""
@@ -361,37 +499,105 @@ async def get_data_stats():
             detail=f"Error loading data: {str(e)}"
         )
 
-# Chatbot System Prompt
-CHATBOT_SYSTEM_PROMPT = """Bạn là một trợ lý AI chuyên gia về Fuzzy Logic và Explainable AI (XAI) trong hệ thống dự đoán rủi ro tín dụng.
+@app.post("/api/feedback")
+async def submit_feedback(prediction_id: str, actual_result: int):
+    """Submit actual result for a prediction (for monitoring)"""
+    if model_monitor is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Model monitor not available"
+        )
+    
+    if actual_result not in [0, 1]:
+        raise HTTPException(
+            status_code=400,
+            detail="actual_result must be 0 (Good Risk) or 1 (Bad Risk)"
+        )
+    
+    success = model_monitor.update_ground_truth(prediction_id, actual_result)
+    
+    if not success:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Prediction ID {prediction_id} not found"
+        )
+    
+    return {
+        "success": True,
+        "message": "Ground truth updated",
+        "prediction_id": prediction_id
+    }
 
-KIẾN THỨC CHUYÊN SÂU:
+@app.get("/api/monitor/performance")
+async def get_performance_metrics(window_days: int = 7):
+    """Get model performance metrics for recent predictions"""
+    if model_monitor is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Model monitor not available"
+        )
+    
+    metrics = model_monitor.get_performance_metrics(window_days=window_days)
+    
+    if metrics is None:
+        return {
+            "message": "No predictions with ground truth available in the specified window",
+            "window_days": window_days
+        }
+    
+    return metrics
 
-1. FUZZY LOGIC:
-- Fuzzy Logic là một phương pháp xử lý thông tin không chắc chắn và mơ hồ
-- Sử dụng các hàm thành viên (membership functions) để mô tả mức độ thuộc về của một giá trị vào một tập mờ
-- Trong hệ thống này, chúng ta xử lý các biến mờ như: Tuổi (Age), Số tiền vay (Credit Amount), Thời hạn vay (Duration), Mức độ công việc (Job)
-- Hệ thống sử dụng Mamdani hoặc Sugeno inference để tính toán risk score
-- Risk score được tính từ 0-100, với các mức: Thấp (0-40), Trung bình (40-70), Cao (70-100)
+@app.get("/api/monitor/history")
+async def get_performance_history():
+    """Get performance history from training logs"""
+    if model_monitor is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Model monitor not available"
+        )
+    
+    history_df = model_monitor.get_performance_history()
+    
+    if history_df.empty:
+        return {"history": [], "message": "No training history available"}
+    
+    return {"history": history_df.to_dict(orient='records')}
 
-2. EXPLAINABLE AI (XAI):
-- SHAP (SHapley Additive exPlanations): Giải thích đóng góp của từng feature vào prediction
-- LIME (Local Interpretable Model-agnostic Explanations): Giải thích local cho từng prediction cụ thể
-- Feature Importance: Xác định features nào quan trọng nhất trong quyết định
-- Rule-based explanations: Giải thích dựa trên các fuzzy rules được kích hoạt
+@app.get("/api/monitor/stats")
+async def get_prediction_stats():
+    """Get overall prediction statistics"""
+    if model_monitor is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Model monitor not available"
+        )
+    
+    stats = model_monitor.get_prediction_stats()
+    return stats
 
-3. HỆ THỐNG HIỆN TẠI:
-- Sử dụng Random Forest và Gaussian Naive Bayes cho ML prediction
-- Kết hợp ML prediction với Fuzzy Logic score để tạo Combined Risk Score
-- Cung cấp explanations qua SHAP, LIME và fuzzy rules
-- Dataset: German Credit Dataset với 1000 mẫu và 10 features
+# Chatbot System Prompt (Template)
+CHATBOT_SYSTEM_PROMPT_TEMPLATE = """Bạn là một trợ lý AI chuyên gia về Fuzzy Logic và Explainable AI (XAI) trong hệ thống dự đoán rủi ro tín dụng.
+
+DƯỚI ĐÂY LÀ THÔNG TIN THỰC TẾ CỦA HỆ THỐNG HIỆN TẠI (CONTEXT):
+
+1. CHI TIẾT DỮ LIỆU ĐẦU VÀO:
+- Age: Tuổi của khách hàng (18-80). Các tập mờ: young, adult, senior.
+- Credit Amount: Số tiền vay. Các tập mờ: low, medium, high.
+- Duration: Thời hạn vay (tháng). Các tập mờ: short, medium, long.
+- Job Level: 0 (nghề nghiệp thấp) đến 3 (chuyên gia). Các tập mờ: unskilled, skilled, highly_skilled.
+
+2. CÁC LUẬT MỜ (FUZZY RULES) ĐANG ÁP DỤNG:
+{fuzzy_rules_context}
+
+3. HIỆU SUẤT MÔ HÌNH (ML PERFORMANCE):
+{model_performance_context}
 
 NHIỆM VỤ:
-- Trả lời các câu hỏi về Fuzzy Logic, XAI, và cách hệ thống hoạt động
-- Giải thích các khái niệm một cách dễ hiểu, có ví dụ cụ thể
-- Hỗ trợ người dùng hiểu kết quả prediction và explanations
-- Đưa ra lời khuyên về cách sử dụng hệ thống hiệu quả
-
-Hãy trả lời bằng tiếng Việt, rõ ràng, chuyên nghiệp và thân thiện."""
+- Trả lời các câu hỏi về Fuzzy Logic, XAI, và cách hệ thống hoạt động dựa trên CONTEXT phía trên.
+- Khi người dùng hỏi "Tại sao rủi ro cao/thấp?", hãy dùng các luật mờ ở trên để giải thích.
+- Nếu không có thông tin cụ thể trong CONTEXT, hãy trả lời dựa trên kiến thức chuyên môn về Fuzzy Logic và XAI.
+- Luôn trả lời bằng tiếng Việt, chuyên nghiệp, thân thiện và tập trung vào dữ liệu thực tế của hệ thống.
+"""
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat_with_ai(chat_message: ChatMessage):
@@ -408,29 +614,51 @@ async def chat_with_ai(chat_message: ChatMessage):
         if genai is None:
             raise ImportError("google-generativeai not available")
         
+        # 1. Thu thập Fuzzy Rules context
+        fuzzy_rules_str = "Hệ thống chưa có luật mờ."
+        if fuzzy_system and hasattr(fuzzy_system, 'rules'):
+            rule_list = []
+            for i, r in enumerate(fuzzy_system.rules[:15]): # Lấy tối đa 15 luật để tránh quá dài
+                desc = str(r).split('\n')[0]
+                rule_list.append(f"- {desc}")
+            fuzzy_rules_str = "\n".join(rule_list)
+        
+        # 2. Thu thập Model Performance context
+        perf_str = "Chưa có thông tin hiệu suất."
+        if model_monitor:
+            stats = model_monitor.get_prediction_stats()
+            metrics = model_monitor.get_performance_metrics(window_days=30)
+            if metrics:
+                perf_str = f"- Accuracy: {metrics.get('accuracy', 'N/A')}\n- AUC-ROC: {metrics.get('auc_roc', 'N/A')}\n- Tổng số dự đoán: {stats.get('total_predictions', 0)}"
+            else:
+                perf_str = f"- Tổng số dự đoán: {stats.get('total_predictions', 0)}\n- Mô hình mới được cập nhật, đang thu thập metrics thực tế."
+
+        # Build dynamic system prompt
+        system_prompt = CHATBOT_SYSTEM_PROMPT_TEMPLATE.format(
+            fuzzy_rules_context=fuzzy_rules_str,
+            model_performance_context=perf_str
+        )
+
         # Initialize Gemini model
         ai_model = genai.GenerativeModel(
-            model_name="gemini-2.5-flash-lite",
-            system_instruction=CHATBOT_SYSTEM_PROMPT
+            model_name="gemini-1.5-flash",
+            system_instruction=system_prompt
         )
         
         # Build conversation context
-        conversation_text = ""
+        conversation_history = []
         if chat_message.conversation_history:
-            for msg in chat_message.conversation_history[-5:]:  # Keep last 5 messages for context
-                user_msg = msg.get('user', '')
-                assistant_msg = msg.get('assistant', '')
+            for msg in chat_message.conversation_history[-8:]:
+                user_msg = msg.get('user')
+                assistant_msg = msg.get('assistant')
                 if user_msg:
-                    conversation_text += f"User: {user_msg}\n"
+                    conversation_history.append({"role": "user", "parts": [user_msg]})
                 if assistant_msg:
-                    conversation_text += f"Assistant: {assistant_msg}\n"
-            conversation_text += "\n"
-        
-        # Create prompt
-        prompt = f"{conversation_text}User: {chat_message.message}\nAssistant:"
+                    conversation_history.append({"role": "model", "parts": [assistant_msg]})
         
         # Generate response
-        response = ai_model.generate_content(prompt)
+        chat_session = ai_model.start_chat(history=conversation_history)
+        response = chat_session.send_message(chat_message.message)
         
         return ChatResponse(response=response.text)
         
@@ -443,6 +671,6 @@ async def chat_with_ai(chat_message: ChatMessage):
 
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.getenv('PORT', 8000))
+    port = int(os.getenv('PORT', 3000))
     uvicorn.run(app, host="0.0.0.0", port=port)
 

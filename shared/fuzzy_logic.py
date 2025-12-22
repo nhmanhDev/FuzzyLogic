@@ -147,16 +147,25 @@ class FuzzyCreditRiskSystem:
         duration = max(6, min(72, duration))
         job = max(0, min(3, job))
         
-        # Set input values
-        self.risk_sim.input['age'] = age
-        self.risk_sim.input['credit_amount'] = credit_amount
-        self.risk_sim.input['duration'] = duration
-        self.risk_sim.input['job'] = job
+        # Set input values safely (some variables might not be used in data-driven rules)
+        for key, value in [('age', age), ('credit_amount', credit_amount), 
+                          ('duration', duration), ('job', job)]:
+            try:
+                self.risk_sim.input[key] = value
+            except ValueError:
+                # Key not expected by the current ruleset
+                pass
         
         # Compute
         try:
             self.risk_sim.compute()
-            risk_score = self.risk_sim.output['risk_score']
+            
+            # Kiểm tra xem có kết quả không (phòng trường hợp không có luật nào kích hoạt)
+            if 'risk_score' not in self.risk_sim.output:
+                print("⚠️ No fuzzy rules activated for this input. Using default score.")
+                risk_score = 50.0
+            else:
+                risk_score = self.risk_sim.output['risk_score']
             
             # Xác định mức độ rủi ro
             if risk_score < 40:
@@ -205,7 +214,9 @@ class FuzzyCreditRiskSystem:
                 }
             }
         except Exception as e:
-            print(f"Error in fuzzy calculation: {e}")
+            import traceback
+            print(f"❌ Error in fuzzy calculation: {str(e)}")
+            # traceback.print_exc()
             return {
                 'risk_score': 50.0,
                 'risk_level': "Trung bình",
@@ -218,4 +229,41 @@ class FuzzyCreditRiskSystem:
                     'job': job
                 }
             }
+    def update_rules_from_data(self, X, y, feature_names):
+        """
+        Cập nhật rules mới được trích xuất từ dữ liệu
+        """
+        try:
+            import sys
+            import os
+            # Đảm bảo có thể import rule_generator
+            sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+            from rule_generator import FuzzyRuleExtractor
+            
+            extractor = FuzzyRuleExtractor(max_depth=3)
+            raw_rules = extractor.extract_rules(X, y, feature_names)
+            new_fuzzy_rules = extractor.translate_to_fuzzy(raw_rules, self)
+            
+            if new_fuzzy_rules:
+                print(f"✅ Extracted {len(new_fuzzy_rules)} rules from data.")
+                # Cập nhật hệ thống control với rules mới
+                self.rules = new_fuzzy_rules
+                self.risk_ctrl = ctrl.ControlSystem(self.rules)
+                self.risk_sim = ctrl.ControlSystemSimulation(self.risk_ctrl)
+                
+                # Tạo báo cáo luật mờ cho người dùng xem
+                try:
+                    from report_helper import generate_extracted_rules_report
+                    report_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'extracted_rules_report.md')
+                    generate_extracted_rules_report(self, report_path)
+                except Exception as re:
+                    print(f"⚠️ Không thể tạo báo cáo luật mờ: {re}")
+                
+                return True
+        except Exception as e:
+            print(f"❌ Error updating rules from data: {e}")
+        return False
 
+if __name__ == "__main__":
+    system = FuzzyCreditRiskSystem()
+    print("Fuzzy Credit Risk System initialized")

@@ -5,10 +5,11 @@ import { resolve } from 'path'
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 3000,
+    port: 8000,
+    allowedHosts: ['nhmanhai4e.click'],
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://localhost:3000', // ⚠️ sửa luôn chỗ này
         changeOrigin: true
       }
     }
@@ -20,4 +21,3 @@ export default defineConfig({
   },
   publicDir: 'public'
 })
-

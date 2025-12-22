@@ -17,24 +17,28 @@ const TrainingPage = () => {
     })
 
     const trainMutation = useMutation({
-        mutationFn: async (type) => {
-            const response = await axios.post(`/api/train?model_type=${type}`)
+        mutationFn: async ({ type, advanced = false }) => {
+            const url = advanced ? '/api/train-advanced' : '/api/train'
+            const response = await axios.post(url, {
+                model_type: type,
+                data_path: null
+            })
             return response.data
         },
-        onSuccess: () => {
-            alert('✅ Training đã được bắt đầu!')
+        onSuccess: (data) => {
+            alert(`✅ ${data.message || 'Training đã được bắt đầu!'}`)
         },
         onError: (error) => {
             alert('Lỗi: ' + (error.response?.data?.detail || error.message))
         }
     })
 
-    const handleTrain = () => {
+    const handleTrain = (advanced = false) => {
         if (trainingStatus?.is_training) {
             alert('Model đang được train. Vui lòng đợi.')
             return
         }
-        trainMutation.mutate(modelType)
+        trainMutation.mutate({ type: modelType, advanced })
     }
 
     return (
@@ -60,13 +64,26 @@ const TrainingPage = () => {
                         </select>
                     </div>
 
-                    <button
-                        type="submit"
-                        className="btn btn-primary"
-                        disabled={trainingStatus?.is_training}
-                    >
-                        {trainingStatus?.is_training ? '⏳ Đang train...' : '🚀 Train Model'}
-                    </button>
+                    <div className="button-group" style={{ display: 'flex', gap: '10px' }}>
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => handleTrain(false)}
+                            disabled={trainingStatus?.is_training}
+                        >
+                            {trainingStatus?.is_training ? '⏳ Đang train...' : '🚀 Train Model'}
+                        </button>
+
+                        <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => handleTrain(true)}
+                            disabled={trainingStatus?.is_training || modelType !== 'rf'}
+                            title={modelType !== 'rf' ? 'GridSearch chỉ hỗ trợ Random Forest' : 'Tìm bộ tham số tối ưu (mất 2-5 phút)'}
+                        >
+                            {trainingStatus?.is_training ? '⏳ Đang train...' : '⚙️ Advanced Train (GridSearch)'}
+                        </button>
+                    </div>
                 </form>
 
                 {trainingStatus && (
@@ -85,6 +102,17 @@ const TrainingPage = () => {
                         {trainingStatus.last_training && !trainingStatus.is_training && !trainingStatus.error && (
                             <div>
                                 <strong>✅ Hoàn thành!</strong> Model {trainingStatus.last_training} đã được train thành công.
+                                {trainingStatus.grid_search_used && (
+                                    <div style={{ marginTop: '10px', fontSize: '0.9em' }}>
+                                        <p>🔍 <strong>GridSearch Results:</strong></p>
+                                        <ul>
+                                            {trainingStatus.best_params && Object.entries(trainingStatus.best_params).map(([k, v]) => (
+                                                <li key={k}>{k}: {v}</li>
+                                            ))}
+                                            <li>Best Score: {(trainingStatus.best_score * 100).toFixed(2)}%</li>
+                                        </ul>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>

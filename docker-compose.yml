@@ -6,15 +6,16 @@ services:
       dockerfile: Dockerfile
     container_name: credit-risk-backend
     ports:
-      - "8000:8000"
+      - "3000:3000"
     environment:
-      - MODEL_PATH=/app/data/credit_risk_model.pkl
+      - PORT=3000
+      - MODEL_PATH=/app/credit_risk_model.pkl
     volumes:
       - ./data:/app/data
       - ./shared:/app/shared:ro
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3000/api/health')" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -26,10 +27,9 @@ services:
       dockerfile: Dockerfile
     container_name: credit-risk-frontend
     ports:
-      - "3000:3000"
+      - "8000:8000"
     environment:
-      - VITE_API_URL=http://localhost:8000
+      - VITE_API_URL=http://localhost:3000
     depends_on:
       - backend
     restart: unless-stopped
-
